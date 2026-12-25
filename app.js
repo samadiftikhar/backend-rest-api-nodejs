@@ -1,3 +1,5 @@
+require('dotenv').config();
+
 const express = require('express');
 const path = require('path');
 const bodyParser = require('body-parser');
@@ -8,8 +10,14 @@ const { v4: uuidv4 } = require('uuid');
 
 const feedRoutes = require('./routes/feed');
 const authRoutes = require('./routes/auth');
+const socket = require('./socket');
 
-const MONGODB_URI = 'mongodb+srv://root123:root123@cluster0.pfh2gud.mongodb.net/messages'
+const { MONGODB_URI, JWT_SECRET, PORT = 8000 } = process.env;
+
+if (!MONGODB_URI || !JWT_SECRET) {
+    console.error('Set MONGODB_URI and JWT_SECRET in .env (see .env.example).');
+    process.exit(1);
+}
 
 const app = express();
 const fileStorage = multer.diskStorage({
@@ -57,7 +65,8 @@ app.use((error, req, res, next) => {
 mongoose
     .connect(MONGODB_URI)
     .then(result => {
-        app.listen(8000);
+        const server = app.listen(PORT);
+        socket.init(server);
     })
     .catch(err => {
         console.log(err);

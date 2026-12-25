@@ -4,6 +4,7 @@ const { validationResult } = require('express-validator');
 
 const Post = require('../models/post');
 const User = require('../models/user');
+const { emitPosts } = require('../socket');
 
 exports.getPost = async (req, res, next) => {
     const postId = req.params.postId;
@@ -43,7 +44,7 @@ exports.getPosts = async (req, res, next) => {
             posts: posts,
             totalItems: totalItems
         });
-    } catch (error) {
+    } catch (err) {
         if (!err.statusCode) {
             err.statusCode = 500;
         }
@@ -85,6 +86,8 @@ exports.createPost = async (req, res, next) => {
         await user.save();
 
 
+        emitPosts({ action: 'create', post: post, creator: { _id: user._id, name: user.name } });
+
         res.status(201).json({
             message: 'post created successfully',
             post: post,
@@ -108,15 +111,6 @@ exports.updatePost = async (req, res, next) => {
     }
     const title = req.body.title;
     const content = req.body.content;
-    let imageUrl = req.body.image;
-    if (req.file) {
-        imageUrl = req.file.path;
-    }
-    if (!imageUrl) {
-        const error = new Error('no file picked');
-        error.statusCode = 422;
-        throw error;
-    }
     try {
         const post = await Post.findById(postId)
         if (!post) {
@@ -130,6 +124,8 @@ exports.updatePost = async (req, res, next) => {
             throw error;
         }
 
+        // Only an uploaded file can replace the image, never a path sent by the client.
+        const imageUrl = req.file ? req.file.path : post.imageUrl;
         if (imageUrl !== post.imageUrl) {
             clearImage(post.imageUrl);
         };
@@ -137,6 +133,9 @@ exports.updatePost = async (req, res, next) => {
         post.content = content;
         post.imageUrl = imageUrl;
         const result = await post.save();
+        await result.populate('creator', 'name');
+
+        emitPosts({ action: 'update', post: result });
 
         res.status(200).json({
             message: 'post updated',
@@ -174,6 +173,8 @@ exports.deletePost = async (req, res, next) => {
 
         user.posts.pull(postId);
         await user.save();
+
+        emitPosts({ action: 'delete', postId: postId });
 
         res.status(200).json({
             message: 'post deleted'

@@ -62,14 +62,16 @@ exports.login = async (req, res, next) => {
                 email: loadedUser.email,
                 userId: loadedUser._id.toString()
             },
-            'somesupersecretsecret',
+            process.env.JWT_SECRET,
             { expiresIn: '1h' }
         );
+
+        const { password: _, ...userWithoutPassword } = loadedUser._doc;
 
         res.status(200).json({
             message: 'Login successful!',
             token: token,
-            user: loadedUser
+            user: userWithoutPassword
         });
     } catch (err) {
         if (!err.statusCode) {

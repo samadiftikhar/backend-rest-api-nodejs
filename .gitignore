@@ -12,3 +12,6 @@ yarn-error.log*
 .DS_Store
 .vscode/
 .idea/
+!.env.example
+images/*
+!images/.gitkeep
